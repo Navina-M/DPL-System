@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DLP Scanner — Sensitive Information Detector</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+
+<nav class="navbar navbar-dark">
+  <div class="container-fluid px-4">
+    <span class="navbar-brand fw-bold fs-5">
+      <i class="bi bi-shield-lock-fill me-2 text-accent"></i>DLP Scanner
+    </span>
+    <span class="badge badge-version">v1.0 — Data Loss Prevention</span>
+  </div>
+</nav>
+
+<div class="container-xl py-4">
+
+  <div class="row g-4 mb-4">
+    <div class="col-12">
+      <div class="hero-card p-4">
+        <div class="row align-items-center">
+          <div class="col-md-8">
+            <h1 class="hero-title mb-1">Sensitive Information Detection</h1>
+            <p class="hero-sub mb-0">Upload any document to automatically detect PII, credentials, financial data and government identifiers. Get an instant risk assessment report.</p>
+          </div>
+          <div class="col-md-4 text-md-end mt-3 mt-md-0">
+            <div class="d-flex gap-2 flex-wrap justify-content-md-end">
+              <span class="tag-pill"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</span>
+              <span class="tag-pill"><i class="bi bi-file-earmark-word me-1"></i>DOCX</span>
+              <span class="tag-pill"><i class="bi bi-image me-1"></i>Images</span>
+              <span class="tag-pill"><i class="bi bi-file-earmark-image me-1"></i>Scanned</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+
+    <div class="col-lg-4">
+      <div class="card-panel h-100">
+        <div class="panel-header">
+          <i class="bi bi-cloud-upload me-2"></i>Upload Document
+        </div>
+        <div class="panel-body">
+
+          <div id="dropzone" class="dropzone" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)" onclick="document.getElementById('fileInput').click()">
+            <div class="dz-icon"><i class="bi bi-cloud-arrow-up-fill"></i></div>
+            <div class="dz-text">Drop your file here</div>
+            <div class="dz-sub">or click to browse</div>
+            <div class="dz-types">PDF · DOCX · JPG · JPEG · PNG</div>
+            <input type="file" id="fileInput" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.bmp,.tiff" hidden onchange="handleFileSelect(event)" />
+          </div>
+
+          <div id="fileInfo" class="file-info-box d-none mt-3">
+            <i class="bi bi-file-earmark-check-fill text-accent me-2"></i>
+            <span id="fileName" class="fw-semibold"></span>
+            <span id="fileSize" class="text-muted ms-2 small"></span>
+          </div>
+
+          <button id="scanBtn" class="btn btn-scan w-100 mt-3 d-none" onclick="startScan()">
+            <i class="bi bi-radar me-2"></i>Scan Document
+          </button>
+
+          <div id="scanProgress" class="d-none mt-3">
+            <div class="scan-steps">
+              <div class="step" id="step1"><span class="step-dot"></span>Extracting text…</div>
+              <div class="step" id="step2"><span class="step-dot"></span>Running detection engine…</div>
+              <div class="step" id="step3"><span class="step-dot"></span>NER analysis…</div>
+              <div class="step" id="step4"><span class="step-dot"></span>Calculating risk score…</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="card-panel mt-4">
+        <div class="panel-header"><i class="bi bi-palette me-2"></i>Detection Legend</div>
+        <div class="panel-body">
+          <div class="legend-grid">
+            <div class="legend-item"><span class="legend-swatch" style="background:#FFD700;color:#000">Ab</span> Email</div>
+            <div class="legend-item"><span class="legend-swatch" style="background:#87CEEB;color:#000">Ab</span> Phone</div>
+            <div class="legend-item"><span class="legend-swatch" style="background:#FFB6C1;color:#000">Ab</span> Date of Birth</div>
+            <div class="legend-item"><span class="legend-swatch" style="background:#FF4444;color:#fff">Ab</span> Aadhaar</div>
+            <div class="legend-item"><span class="legend-swatch" style="background:#FF8C00;color:#fff">Ab</span> PAN</div>
+            <div class="legend-item"><span class="legend-swatch" style="background:#DC143C;color:#fff">Ab</span> Credit Card</div>
+            <div class="legend-item"><span class="legend-swatch" style="background:#9370DB;color:#fff">Ab</span> IP Address</div>
+            <div class="legend-item"><span class="legend-swatch" style="background:#8B0000;color:#fff">Ab</span> Password/Key</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-8">
+
+      <div id="placeholderState" class="card-panel h-100 d-flex align-items-center justify-content-center">
+        <div class="text-center placeholder-content">
+          <div class="placeholder-icon"><i class="bi bi-shield-check"></i></div>
+          <h5 class="mt-3 mb-1">Ready to Scan</h5>
+          <p class="text-muted">Upload a document to begin detection</p>
+        </div>
+      </div>
+
+      <div id="resultsSection" class="d-none">
+
+        <div class="row g-3 mb-4">
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card">
+              <div class="stat-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
+              <div class="stat-value" id="statDetections">0</div>
+              <div class="stat-label">Detection Types</div>
+            </div>
+          </div>
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card">
+              <div class="stat-icon"><i class="bi bi-activity"></i></div>
+              <div class="stat-value" id="statScore">0</div>
+              <div class="stat-label">Risk Score</div>
+            </div>
+          </div>
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card">
+              <div class="stat-icon"><i class="bi bi-collection-fill"></i></div>
+              <div class="stat-value" id="statCategories">0</div>
+              <div class="stat-label">Categories</div>
+            </div>
+          </div>
+          <div class="col-sm-6 col-lg-3">
+            <div class="stat-card">
+              <div class="stat-icon"><i class="bi bi-tags-fill"></i></div>
+              <div class="stat-value" id="statEntities">0</div>
+              <div class="stat-label">NER Entities</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-panel mb-4">
+          <div class="panel-header d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-info-circle me-2"></i>Scan Summary</span>
+            <div id="riskBadge" class="risk-badge"></div>
+          </div>
+          <div class="panel-body">
+            <div class="row g-3">
+              <div class="col-sm-4">
+                <div class="meta-item">
+                  <div class="meta-label">Filename</div>
+                  <div class="meta-value" id="sumFilename">—</div>
+                </div>
+              </div>
+              <div class="col-sm-4">
+                <div class="meta-item">
+                  <div class="meta-label">File Type</div>
+                  <div class="meta-value" id="sumFileType">—</div>
+                </div>
+              </div>
+              <div class="col-sm-4">
+                <div class="meta-item">
+                  <div class="meta-label">Scan Time</div>
+                  <div class="meta-value" id="sumTime">—</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="risk-bar-wrap mt-3">
+              <div class="d-flex justify-content-between mb-1 small">
+                <span class="text-muted">Risk Score</span>
+                <span id="riskScoreLabel" class="fw-semibold">0 / Critical</span>
+              </div>
+              <div class="progress risk-progress">
+                <div id="riskBar" class="progress-bar" role="progressbar" style="width:0%"></div>
+              </div>
+              <div class="d-flex justify-content-between mt-1" style="font-size:0.7rem;color:#888">
+                <span>Low</span><span>Medium</span><span>High</span><span>Critical</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <ul class="nav nav-tabs result-tabs mb-0" id="resultTabs">
+          <li class="nav-item"><button class="nav-link active" data-tab="detections" onclick="switchTab(this,'detections')"><i class="bi bi-search me-1"></i>Detections</button></li>
+          <li class="nav-item"><button class="nav-link" data-tab="highlighted" onclick="switchTab(this,'highlighted')"><i class="bi bi-highlighter me-1"></i>Highlighted Text</button></li>
+          <li class="nav-item"><button class="nav-link" data-tab="redacted" onclick="switchTab(this,'redacted')"><i class="bi bi-eye-slash me-1"></i>Redacted</button></li>
+          <li class="nav-item"><button class="nav-link" data-tab="ner" onclick="switchTab(this,'ner')"><i class="bi bi-diagram-3 me-1"></i>NER</button></li>
+        </ul>
+
+        <div class="tab-content-box">
+          <div id="tab-detections" class="tab-pane-custom active">
+            <div id="detectionsContent"></div>
+          </div>
+          <div id="tab-highlighted" class="tab-pane-custom d-none">
+            <div class="text-box" id="highlightedText"></div>
+          </div>
+          <div id="tab-redacted" class="tab-pane-custom d-none">
+            <pre class="text-box redacted-box" id="redactedText"></pre>
+          </div>
+          <div id="tab-ner" class="tab-pane-custom d-none">
+            <div id="nerContent"></div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-3">
+          <button class="btn btn-outline-secondary btn-sm" onclick="resetScan()">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>New Scan
+          </button>
+          <button class="btn btn-download btn-sm" id="downloadBtn" onclick="downloadReport()">
+            <i class="bi bi-download me-1"></i>Download PDF Report
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer class="footer-bar mt-5">
+  <div class="container-xl px-4 d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-shield-lock-fill me-1 text-accent"></i> DLP Scanner — Sensitive Information Detection System</span>
+    <span class="text-muted small">No data is stored. All processing is local.</span>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
